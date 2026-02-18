@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User model
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String?
+  password  String?
+  image     String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  books     Book[]
+  orders    Order[]
+
+  @@map("users")
+}
+
+// Book model - generated/created books
+model Book {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title       String
+  story       BookStory  @relation(fields: [storyId], references: [id])
+  storyId     String
+  
+  ageGroup    String     // "0-2", "3-5", "6-9", "10+"
+  theme       String     // "birthday", "christmas", etc
+  subject     String     // "dinosaurs", "camping", etc
+  style       String     // "3d-animation", "watercolor", "geometric"
+  font        String     // custom font selection
+  
+  content     String     // generated story text
+  pageCount   Int        @default(24)
+  
+  characters  Character[]
+  
+  ebookUrl    String?
+  printUrl    String?
+  
+  status      String     @default("draft") // draft, generated, completed
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  orders      Order[]
+
+  @@map("books")
+}
+
+// BookStory - template stories
+model BookStory {
+  id          String     @id @default(cuid())
+  title       String     @unique
+  description String?
+  
+  ageGroup    String     // target age group
+  theme       String     // theme (adventure, educational, etc)
+  subject     String     // subject (dinosaurs, camping, etc)
+  
+  template    String     // template text with placeholders {CHARACTER_NAME}, etc
+  
+  isActive    Boolean    @default(true)
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  
+  books       Book[]
+
+  @@map("book_stories")
+}
+
+// Character in a book
+model Character {
+  id          String     @id @default(cuid())
+  bookId      String
+  book        Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  
+  name        String
+  photoUrl    String?    // uploaded user photo
+  aiImageUrl  String?    // AI-generated illustration
+  
+  attributes Json?      // JSON with hobby, characteristics, etc
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@map("characters")
+}
+
+// Order - for purchases
+model Order {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  bookId      String
+  book        Book       @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  
+  type        String     // "ebook", "hardcover"
+  price       Float
+  currency    String     @default("PLN")
+  
+  stripePaymentIntentId String?
+  status      String     @default("pending") // pending, completed, failed
+  
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@map("orders")
+}
